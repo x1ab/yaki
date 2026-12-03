@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-all: ckati ckati_tests
+all: ckati_exe ckati_tests
 
 include Makefile.ckati
 
-info: ckati
+info: ckati_exe
 	@echo GNU MAKE VERSION
 	make --version
 	make -f Makefile version --no-print-directory
@@ -43,7 +43,7 @@ clean: ckati_clean
 rkati:
 	cargo build
 
-rkati_test: rkati ckati
+rkati_test: rkati ckati_exe
 	cargo test
 	go test --rkati
 	go test --rkati --ninja

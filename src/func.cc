@@ -14,6 +14,30 @@
 
 // +build ignore
 
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+#include <cstdlib>
+#include <cstring>
+
+#ifndef PATH_MAX
+#define PATH_MAX _MAX_PATH
+#endif
+
+static char* realpath(const char* path, char* resolved_path) {
+  char* res = _fullpath(resolved_path, path, PATH_MAX);
+  if (res) {
+    // Normalize '\' to '/' so Make path functions don't treat backslashes as escapes
+    for (char* p = res; *p; ++p) {
+      if (*p == '\\') *p = '/';
+    }
+  }
+  return res;
+}
+
+#define WIFEXITED(status) ((status) >= 0)
+#define WEXITSTATUS(status) (status)
+#endif
+
 #include "func.h"
 
 #include <errno.h>

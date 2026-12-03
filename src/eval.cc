@@ -14,6 +14,14 @@
 
 // +build ignore
 
+//!!Sz:
+#if defined(_WIN32)
+#define NOMINMAX 1
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#undef ERROR
+#endif
+
 #include "eval.h"
 
 #include <ctype.h>
@@ -164,6 +172,11 @@ Evaluator::Evaluator()
 #if defined(__APPLE__)
   stack_size_ = pthread_get_stacksize_np(pthread_self());
   stack_addr_ = (char*)pthread_get_stackaddr_np(pthread_self()) - stack_size_;
+#elif defined(_WIN32)
+  ULONG_PTR low_limit, high_limit;
+  GetCurrentThreadStackLimits(&low_limit, &high_limit);
+  stack_addr_ = reinterpret_cast<void*>(low_limit);
+  stack_size_ = high_limit - low_limit;
 #else
   pthread_attr_t attr;
   CHECK(pthread_getattr_np(pthread_self(), &attr) == 0);

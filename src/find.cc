@@ -16,8 +16,92 @@
 
 #include "find.h"
 
-#include <dirent.h>
+#include <dirent.h> //!!Sz: Available with w64devkit.
+//!!Sz: replacing <fnmatch.h>...
+#if defined(_WIN32)
+#	define NOMINMAX 1
+#	define WIN32_LEAN_AND_MEAN
+#	include <windows.h>
+#	undef ERROR
+
+enum {
+  DT_UNKNOWN = 0,
+  DT_FIFO = 1,
+  DT_CHR = 2,
+  DT_DIR = 4,
+  DT_BLK = 6,
+  DT_REG = 8,
+  DT_LNK = 10,
+  DT_SOCK = 12,
+};
+
+#ifndef S_ISLNK
+#define S_ISLNK(m) (0)
+#endif
+#ifndef S_ISSOCK
+#define S_ISSOCK(m) (0)
+#endif
+
+#define FNM_PERIOD (1 << 0)
+
+// Minimal POSIX fnmatch supporting *, ?, [...], and FNM_PERIOD
+static int fnmatch(const char* pattern, const char* string, int flags) {
+  if ((flags & FNM_PERIOD) && *string == '.' && *pattern != '.') {
+    return 1;
+  }
+  const char *p = pattern, *s = string;
+  const char *star_p = nullptr, *star_s = nullptr;
+  while (*s) {
+    if (*p == '?') {
+      ++p;
+      ++s;
+    } else if (*p == '*') {
+      star_p = p++;
+      star_s = s;
+    } else if (*p == '[') {
+      ++p;
+      bool neg = (*p == '!' || *p == '^');
+      if (neg) ++p;
+      bool matched = false;
+      while (*p && *p != ']') {
+        if (p[1] == '-' && p[2] && p[2] != ']') {
+          if (*s >= p[0] && *s <= p[2]) matched = true;
+          p += 3;
+        } else {
+          if (*s == *p) matched = true;
+          ++p;
+        }
+      }
+      if (*p == ']') ++p;
+      if (matched == neg) {
+        if (!star_p) return 1;
+        p = star_p + 1;
+        s = ++star_s;
+      } else {
+        ++s;
+      }
+    } else if (*p == *s) {
+      ++p;
+      ++s;
+    } else if (star_p) {
+      p = star_p + 1;
+      s = ++star_s;
+    } else {
+      return 1;
+    }
+  }
+  while (*p == '*') ++p;
+  return *p == '\0' ? 0 : 1;
+}
+
+static ssize_t readlink(const char*, char*, size_t) {
+  errno = ENOSYS;
+  return -1;
+}
+#else
 #include <fnmatch.h>
+#endif // _WIN32
+
 #include <limits.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -458,12 +542,24 @@ class DirentDirNode : public DirentNode {
     }
   }
 
+static unsigned char GetDtType(const std::string& path) {
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+  DWORD attrs = GetFileAttributesA(path.c_str());
+  if (attrs == INVALID_FILE_ATTRIBUTES) {
+    PERROR("GetFileAttributesA for %s", path.c_str());
+  }
+  if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) return DT_LNK;
+  if (attrs & FILE_ATTRIBUTE_DIRECTORY) return DT_DIR;
+  return DT_REG;
+#else
   static unsigned char GetDtType(const std::string& path) {
     struct stat st;
     if (lstat(path.c_str(), &st)) {
       PERROR("stat for %s", path.c_str());
     }
     return GetDtTypeFromStat(st);
+#endif
   }
 
   void initialize() const;
@@ -615,7 +711,12 @@ void DirentDirNode::initialize() const {
     npath += ent->d_name;
 
     DirentNode* c = NULL;
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+  unsigned char d_type = DT_UNKNOWN;
+#else
     auto d_type = ent->d_type;
+#endif
     if (d_type == DT_UNKNOWN) {
       d_type = GetDtType(npath);
       CHECK(d_type != DT_UNKNOWN);
