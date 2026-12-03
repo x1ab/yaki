@@ -16,6 +16,11 @@
 
 #include "fileutil.h"
 
+
+#if defined(_WIN32)
+#include "fileutil-win.cc"
+#else
+
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -247,3 +252,5 @@ const GlobMap& GetAllGlobCache() {
 void ClearGlobCache() {
   g_gc.Clear();
 }
+
+#endif //_WIN32

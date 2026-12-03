@@ -18,7 +18,17 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/wait.h>
+//!!Sz: Replacing WEXITSTATUS of <sys/wait.h>...
+#if !defined(_WIN32)
+#	include <sys/wait.h>
+#else
+#	define NOMINMAX 1
+#	define WIN32_LEAN_AND_MEAN
+#	include <windows.h>
+#	include <stdio.h>
+#	undef ERROR
+#define WEXITSTATUS(status) (status)
+#endif
 
 #include <cstdint>
 #include <string_view>

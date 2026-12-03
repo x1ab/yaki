@@ -17,6 +17,15 @@
 #include "regen.h"
 
 #include <sys/stat.h>
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+#	ifndef S_ISLNK
+#	define S_ISLNK(m) (0)
+#	endif
+static int lstat(const char* path, struct stat* buf) {
+  return stat(path, buf);
+}
+#endif
 
 #include <algorithm>
 #include <future>

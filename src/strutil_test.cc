@@ -17,7 +17,66 @@
 #include "strutil.h"
 
 #include <assert.h>
-#include <sys/mman.h>
+
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+#	define NOMINMAX 1
+#	define WIN32_LEAN_AND_MEAN
+#	include <windows.h>
+#	undef ERROR
+
+//!! ...for sysconf()...
+#define _SC_PAGE_SIZE 1
+static long sysconf(int name) {
+  if (name == _SC_PAGE_SIZE) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return static_cast<long>(si.dwPageSize);
+  }
+  return -1;
+}
+
+//!! ...for <sys/mman.h>...
+#define PROT_NONE 0x0
+#define PROT_READ 0x1
+#define PROT_WRITE 0x2
+#define MAP_PRIVATE 0x02
+#define MAP_ANONYMOUS 0x20
+#define MAP_ANON MAP_ANONYMOUS
+#define MAP_FAILED (reinterpret_cast<void*>(-1))
+
+static int posix_memalign(void** memptr, size_t, size_t size) {
+  void* p = VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  if (!p) return ENOMEM;
+  *memptr = p;
+  return 0;
+}
+
+static DWORD Win32Protect(int prot) {
+  if (prot == PROT_NONE) return PAGE_NOACCESS;
+  if (prot & PROT_WRITE) return PAGE_READWRITE;
+  return PAGE_READONLY;
+}
+
+static int mprotect(void* addr, size_t len, int prot) {
+  DWORD old_prot = 0;
+  return VirtualProtect(addr, len, Win32Protect(prot), &old_prot) ? 0 : -1;
+}
+
+/*
+static void* mmap(void* addr, size_t len, int prot, int, int, off_t) {
+  void* p = VirtualAlloc(addr, len, MEM_COMMIT | MEM_RESERVE, Win32Protect(prot));
+  return p ? p : MAP_FAILED;
+}
+
+static int munmap(void* addr, size_t) {
+  return VirtualFree(addr, 0, MEM_RELEASE) ? 0 : -1;
+}
+*/
+#else
+#	include <sys/mman.h>
+#endif
+
 #include <unistd.h>
 
 #include <string>

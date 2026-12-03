@@ -15,12 +15,61 @@
 // +build ignore
 
 #include <limits.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
+//!!Sz: Win32 shim...
+#if !defined(_WIN32)
+#	include <signal.h>
+#	include <unistd.h>
+#else
+#	define NOMINMAX 1
+#	define WIN32_LEAN_AND_MEAN
+#	include <windows.h>
+#	undef ERROR
+#	include <direct.h> //!! Not dcstdlib, for the _...() ones!
+#
+#	ifndef PATH_MAX
+#	define PATH_MAX _MAX_PATH
+#	endif
+#
+char* getcwd(char* buf, size_t size) {
+  char* res = _getcwd(buf, static_cast<int>(size));
+  if (res) {
+    for (char* p = res; *p; ++p) {
+      if (*p == '\\') *p = '/';
+    }
+  }
+  return res;
+}
+
+int chdir(const char* path) {
+  return _chdir(path);
+}
+
+int setenv(const char* name, const char* value, int overwrite) {
+  if (!overwrite && getenv(name) != nullptr) {
+    return 0;
+  }
+  return _putenv_s(name, value);
+}
+
+int unsetenv(const char* name) {
+  return _putenv_s(name, "");
+}
+
+static char* realpath(const char* path, char* resolved_path) {
+  char* res = _fullpath(resolved_path, path, PATH_MAX);
+  if (res) {
+    for (char* p = res; *p; ++p) {
+      if (*p == '\\') *p = '/';
+    }
+  }
+  return res;
+}
+#endif
+
 
 #include <string_view>
 
@@ -65,7 +114,11 @@ static void ReadBootstrapMakefile(const std::vector<Symbol>& targets,
        "MAKE_VERSION?=4.2.1\n"
        "KATI?=ckati\n"
        // Overwrite $SHELL environment variable.
+#if defined(_WIN32)
+       "SHELL=sh.exe\n" //!! Should check, and maybe even fall back to cmd.exe?
+#else
        "SHELL=/bin/sh\n"
+#endif
        // TODO: Add more builtin vars.
       );
 
@@ -114,6 +167,8 @@ static void SetVar(std::string_view l,
 
 extern "C" char** environ;
 
+//!!Sz: Win32 shim...
+#if !defined(_WIN32)
 class SegfaultHandler {
  public:
   explicit SegfaultHandler(Evaluator* ev);
@@ -205,6 +260,8 @@ SegfaultHandler::~SegfaultHandler() {
   global_handler = nullptr;
 }
 
+#endif //_WIN32
+
 static int Run(const std::vector<Symbol>& targets,
                const std::vector<std::string_view>& cl_vars,
                const std::string& orig_args) {
@@ -236,7 +293,10 @@ static int Run(const std::vector<Symbol>& targets,
   for (char** p = environ; *p; p++) {
     SetVar(*p, VarOrigin::ENVIRONMENT, nullptr, Loc());
   }
+//!!Sz
+#if !defined(_WIN32)
   SegfaultHandler segfault(&ev);
+#endif
 
   std::vector<Stmt*> bootstrap_asts;
   ReadBootstrapMakefile(targets, &bootstrap_asts);

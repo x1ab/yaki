@@ -18,6 +18,15 @@ strutil_bench
 strutil_test
 version.cc
 
+# Added by Sz.
+*kati.exe
+*test.exe
+*bench.exe
+# - other build artifacts:
+.kati*
+*.ninja*
+ninja.sh
+env.sh
 
 # Added by cargo
 

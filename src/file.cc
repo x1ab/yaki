@@ -28,7 +28,12 @@
 
 Makefile::Makefile(const std::string& filename)
     : mtime_(0), filename_(filename), exists_(false) {
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+  int fd = open(filename.c_str(), O_RDONLY | O_BINARY);
+#else
   int fd = open(filename.c_str(), O_RDONLY);
+#endif
   if (fd < 0) {
     return;
   }

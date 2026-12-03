@@ -14,6 +14,14 @@
 
 // +build ignore
 
+//!!Sz: Shim for sysconf() + _SC_NPROCESSORS_ONLN, etc...
+#if defined(_WIN32)
+#define NOMINMAX 1
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#undef ERROR
+#endif
+
 #include "flags.h"
 
 #include <stdlib.h>
@@ -50,7 +58,14 @@ static bool ParseCommandLineOptionWithArg(std::string_view option,
 
 void Flags::Parse(int argc, char** argv) {
   subkati_args.push_back(argv[0]);
+//!!Sz: Win32 shim...
+#if defined(_WIN32)
+  SYSTEM_INFO sysinfo;
+  GetSystemInfo(&sysinfo);
+  num_jobs = num_cpus = sysinfo.dwNumberOfProcessors;
+#else
   num_jobs = num_cpus = sysconf(_SC_NPROCESSORS_ONLN);
+#endif
   const char* num_jobs_str;
   const char* writable_str;
   const char* variable_assignment_trace_filter;
