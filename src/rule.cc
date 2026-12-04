@@ -28,6 +28,20 @@ Rule::Rule() : is_double_colon(false), is_suffix_rule(false), cmd_lineno(0) {}
 void Rule::ParseInputs(const std::string_view& inputs_str) {
   bool is_order_only = false;
   for (auto const& input : WordScanner(inputs_str)) {
+    if (input == ".WAIT") { //!! Sz: #7
+      //!! Skipping a .WAIT could break a build, or worse: make it "succeed
+      //!! incorrectly", but currently kati's make-mode execution is sequential
+      //!! anyway. (Albeit not entirely: the sequential executor processes order-only
+      //!! prerequisites before ordinary ones, so its sequentiality alone doesn't
+      //!! guarantee preserving the decl. order in mixed-prerequisite lists!)
+      //!! In ninja mode, however, messing up the order would be genuinely dangerous.
+      if (g_flags.generate_ninja) {
+        ERROR_LOC(loc, "*** .WAIT is not implemented yet (rejected in ninja mode).");
+      } else {
+        WARN_LOC(loc, "warning: .WAIT has no effect in (sequential) make mode, ignoring");
+        continue;
+      }
+    }
     if (input == "|") {
       is_order_only = true;
       continue;
