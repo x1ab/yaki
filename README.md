@@ -13,7 +13,7 @@ merges back down into `yeti-main`.
 
 ## Bootstrapping
 
-In a freshly cloned repo (with `make`, `g++`, and the usual basic POSIX shell commands on the PATH):
+In a freshly cloned repo, with `make`, `ninja`, `g++` (and the usual basic POSIX shell commands) on the PATH:
 
 
 	```
