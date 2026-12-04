@@ -329,6 +329,8 @@ static int Run(const std::vector<Symbol>& targets,
     ScopedFrame file_frame(ev.Enter(FrameType::PARSE, g_flags.makefile, Loc()));
     const Makefile& mk =
         MakefileCacheManager::Get().ReadMakefile(g_flags.makefile);
+    if (!mk.Exists()) //!! Sz: #8
+      ERROR("*** Couldn't open makefile '%s'.", g_flags.makefile);
     for (Stmt* stmt : mk.stmts()) {
       LOG("%s", stmt->DebugString().c_str());
       stmt->Eval(&ev);
