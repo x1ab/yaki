@@ -65,7 +65,6 @@ defining a target, but since it contains a colon (e.g. for `C:`), that would fai
   (This has nothing to do with this fork though, but with the C++ port.)
 
 - The Windows port was tested with the w64devkit flawor of MinGW only.
-- NOT YET retested a POSIX (e.g. Linux) build!
 
 
 ## Notes

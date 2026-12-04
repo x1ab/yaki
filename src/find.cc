@@ -553,7 +553,6 @@ static unsigned char GetDtType(const std::string& path) {
   if (attrs & FILE_ATTRIBUTE_DIRECTORY) return DT_DIR;
   return DT_REG;
 #else
-  static unsigned char GetDtType(const std::string& path) {
     struct stat st;
     if (lstat(path.c_str(), &st)) {
       PERROR("stat for %s", path.c_str());
