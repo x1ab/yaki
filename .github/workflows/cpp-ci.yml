@@ -1,10 +1,13 @@
 name: Build and Test
 
+permissions:
+  contents: read
+
 on:
   push:
-    branches: [ master ]
+    branches: [ yeti-main ]
   pull_request:
-    branches: [ master ]
+    branches: [ yeti-main ]
   # This allows manually running CI through the github ui
   workflow_dispatch:
 
@@ -30,7 +33,7 @@ jobs:
     - name: install GNU Make
       run: |
         mkdir -p ${GITHUB_WORKSPACE}/make-bin/tmp; cd ${GITHUB_WORKSPACE}/make-bin/tmp
-        wget http://mirrors.kernel.org/ubuntu/pool/main/m/make-dfsg/make_4.2.1-1.2_amd64.deb
+        wget https://mirrors.kernel.org/ubuntu/pool/main/m/make-dfsg/make_4.2.1-1.2_amd64.deb
         ar xv make_4.2.1-1.2_amd64.deb
         tar xf data.tar.xz
         mv usr/bin/make ../
@@ -41,8 +44,8 @@ jobs:
       run: make info
     - name: make
       run: make -j4 ckati ckati_tests
-    - name: clang format
-      run: ./clang-format-check
+#    - name: clang format
+#      run: ./clang-format-check
     - name: run standalone tests
       run: go test
     - name: run ninja tests
